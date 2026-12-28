@@ -4,7 +4,7 @@ An 80,000 lb tractor-trailer is already doing 60 mph down a 6% grade. Can we bri
 
 **A retarder that easily holds 30 mph can still let this truck accelerate at 60.** In the example below, the truck needs 445 kW of mechanical braking just to stay at 60 mph. With 300 kW available it picks up speed. With 500 kW available and enough wheel force, it reaches 30 mph after about 1.30 miles.
 
-These are calculations for a hypothetical rig. They do not establish a safe descent speed, a component rating or the braking performance of a particular vehicle. The model gives no credit for service brakes, engine braking or other assistance.
+These are calculations for a hypothetical rig. They do not establish a safe descent speed, a component rating or the braking performance of a particular vehicle. The baseline gives no credit for service brakes or engine braking. [The Jake brake comparison](#where-does-the-energy-go-with-a-jake-brake) adds engine braking as a separate mechanical load.
 
 - Download [descent.html](descent.html) using GitHub’s **Download raw file** button and open the saved file in a browser. The calculator works offline. Its second experiment lets you vary road speed and winding turns.
 - [Equations and checks](model.md) give the assumptions, energy balance and reproduction procedure.
@@ -47,6 +47,30 @@ Try a smaller 395 kW dump load and leave just 0.01 kWh of room in the bank. The 
 | 60 mph | 16.59 kN | 445.03 kW | 6 min | 44.50 kWh |
 
 These runs each start at the stated speed. At 30 mph the air does less braking. The generator must therefore exert about 12% more torque in the same gear even though it absorbs 44% less power. With constant flux and winding resistance the copper generates about 25% more heat per second. Temperature rise also depends on cooling and time. A lower gear can spin the generator faster and reduce the required shaft torque, subject to speed and voltage limits.
+
+## Where does the energy go with a Jake brake?
+
+Imagine blowing the cooling air straight up. The generator still brakes the wheels. At 60 mph, taking 145 kW off the driveline at the wheels exerts about **1,216 lbf** of retarding force even with zero horizontal thrust from the fan. An electrical load keeps current flowing through the generator. The fan can spend a small share of that power moving air across a resistor grid.
+
+In the [calculator](descent.html), compare **500 kW example** with **Jake + generator**. Both have 500 kW available at the wheels and share the same 26 kN tire limit. In the second case, up to 300 kW comes from the engine brake and 200 kW from the generator. The 300 kW is an illustrative wheel-side limit held constant for this comparison. Actual braking varies with engine speed and gear.
+
+First reserve enough generator power for what the bank can accept. Then use the Jake brake for as much of the remaining demand as possible. Only the shortfall requires generating electricity to dissipate in the resistor.
+
+| Operating point | Total wheel demand | Resistor with 10 kW charging | Resistor with full bank |
+| --- | ---: | ---: | ---: |
+| Hold 60 mph | 445.03 kW | 120.53 kW | 130.53 kW |
+| Start slowing at 60 mph | 500.00 kW | 170.00 kW | 180.00 kW |
+| Hold 30 mph | 248.57 kW | 0 kW | 0 kW |
+
+At 60 mph, only 54.97 kW of the initial 500 kW reduces kinetic energy. At 30 mph the generator can draw just 11.11 kW at the wheels to charge the bank at 10 kW. The engine absorbs the remaining 237.46 kW. Once the bank fills, the engine takes all 248.57 kW if available.
+
+Both runs reach 30 mph in 96 seconds and put 1 kWh into the bank over six miles. The resistor heat falls from **45.56 to 4.01 kWh**. The engine brake now absorbs 46.16 kWh and the generator incurs less conversion loss. With a full bank from the start, the assisted run sends 4.28 kWh to the resistor.
+
+### Two ways to put 180 kW into air
+
+A kilogram of dry air warmed by 50 °C carries away about 50 kJ. To put that much energy into the same mass as directed motion alone, starting from rest, it would have to reach **317 m/s**. An air-cooled grid could reject 180 kW with about **3.58 kg/s** of air at that temperature rise. The fan has to overcome the pressure drop through the grid. Its electrical rating depends on the airflow, ducting and efficiency.
+
+[Fan, impeller and truck examples](evidence.md#fans-and-impellers) show how a cooling fan can itself add braking, how a pair of bladed wheels can absorb power in coolant, and why counter-rotation is optional here. [The power balance](model.md#sharing-the-load-with-a-jake-brake) gives the assumptions behind the comparison.
 
 ## A starter motor in reverse
 

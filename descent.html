@@ -19,6 +19,7 @@ button {border:1px solid #63727a;background:transparent;border-radius:6px;paddin
 button:hover,button[aria-pressed=true] {color:var(--aqua);background:#172e30;border-color:var(--aqua)}
 :focus-visible {outline:2px solid var(--amber);outline-offset:3px}
 .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+.fields + small {display:block;margin-top:8px}
 label {font-size:.89rem;color:var(--dim);display:block}
 input[type=number] {margin-top:4px;display:block;background:#1d282f;color:var(--ink);border:1px solid #52616b;border-radius:5px;width:100%;min-width:0;padding:8px;font-size:1rem}
 input:invalid {border-color:var(--red)}
@@ -34,7 +35,7 @@ td:first-child,th:first-child {text-align:left}
 th {color:var(--dim)}
 #energy td:nth-child(n+2) {width:29%}
 i {display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
-.bank {background:var(--aqua)} .dump {background:var(--amber)} .loss {background:#91a3bf}
+.engine {background:#c2a9ed} .bank {background:var(--aqua)} .dump {background:var(--amber)} .loss {background:#91a3bf}
 #flow {display:flex;height:12px;margin:14px 0 7px;background:var(--rule);overflow:hidden;border-radius:2px}
 #steady-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:16px}
 output {color:var(--ink);font-weight:600}
@@ -58,25 +59,29 @@ footer,small {font-size:.86rem}
 <header>
   <div class="eyebrow">80,000 lb · 6% grade · 6 road miles</div>
   <h1>Can the generator slow the truck?</h1>
-  <p>Start at 60 mph. Apply maximum electrical braking to reach 30 mph, then try to hold it for the rest of the grade. The auxiliary bank gets first claim on the electricity.</p>
+  <p>Start at 60 mph. Apply maximum available braking to reach 30 mph, then try to hold it for the rest of the grade. The auxiliary bank gets first claim on the electricity.</p>
 </header>
 <main>
 <section>
   <h2>Retarder and electrical loads</h2>
-  <p>Power and force limits apply at the tires. The bank and resistor receive 90% of wheel power between them.</p>
+  <p>Both brakes share the tire force limit. The bank gets first claim on generator output. The Jake brake takes as much of the remaining demand as it can before the generator feeds the resistor.</p>
   <div class="presets" aria-label="Example scenarios">
     <button type="button" data-case="0">500 kW example</button>
     <button type="button" data-case="1">300 kW limit</button>
     <button type="button" data-case="2">Bank fills early</button>
     <button type="button" data-case="3">Loss at 30 mph</button>
+    <button type="button" data-case="4">Jake + generator</button>
+    <button type="button" data-case="5">Jake + full bank</button>
   </div>
   <div class="fields" id="parameters">
-    <label>Wheel power (kW)<input id="wheel_kw" type="number" min="0" max="3000" step="any" value="500" required></label>
-    <label>Wheel force (kN)<input id="force_kn" type="number" min="0" max="100" step="any" value="26" required></label>
+    <label>Generator (kW)<input id="wheel_kw" type="number" min="0" max="3000" step="any" value="500" required></label>
+    <label>Shared force (kN)<input id="force_kn" type="number" min="0" max="100" step="any" value="26" required></label>
     <label>Bank input (kW)<input id="charge_kw" type="number" min="0" max="3000" step="any" value="10" required></label>
     <label>Free space (kWh)<input id="room_kwh" type="number" min="0" max="2000" step="any" value="1" required></label>
     <label>Dump load (kW)<input id="dump_kw" type="number" min="0" max="3000" step="any" value="550" required></label>
+    <label>Jake brake (kW)<input id="jake_kw" type="number" min="0" max="1000" step="any" value="0" required></label>
   </div>
+  <small>Generator and Jake limits are mechanical kW at the wheels. Only the generator converts 90% to electricity. The Jake limit is a constant assumption. Real engine braking varies with gear and rpm.</small>
   <div aria-live="polite">
     <h3 id="outcome"></h3>
     <p id="detail"></p>
@@ -88,18 +93,22 @@ footer,small {font-size:.86rem}
       <thead><tr><th>Energy (kWh)</th><th>To 30 mph</th><th id="period">Full grade</th></tr></thead>
       <tbody>
         <tr><td>At wheels</td><td></td><td></td></tr>
+        <tr><td><i class="engine"></i>Jake brake</td><td></td><td></td></tr>
         <tr><td><i class="bank"></i>Into bank</td><td></td><td></td></tr>
         <tr><td><i class="dump"></i>Into resistor</td><td></td><td></td></tr>
         <tr><td><i class="loss"></i>Conversion loss</td><td></td><td></td></tr>
       </tbody>
     </table>
-    <div id="flow" aria-hidden="true"><span class="bank"></span><span class="dump"></span><span class="loss"></span></div>
+    <div id="flow" aria-hidden="true"><span class="engine"></span><span class="bank"></span><span class="dump"></span><span class="loss"></span></div>
     <small id="flow-caption"></small>
+    <h3>Where does the surplus go?</h3>
+    <p id="airflow" aria-live="polite"></p>
+    <small>For an air-cooled resistor, the fan carries the heat away. The loaded generator provides braking even with no horizontal jet thrust. The airflow estimate ignores fan power and pressure losses.</small>
   </div>
 </section>
 <section>
   <h2>What changes when you rewind the generator?</h2>
-  <p>This separate experiment holds one speed for all six miles in a fixed gear. It assumes enough brake capacity and compares equal copper volume, temperature and magnetic field.</p>
+  <p>This separate experiment uses the generator alone to hold one speed for all six miles in a fixed gear. It assumes enough brake capacity and compares equal copper volume, temperature and magnetic field.</p>
   <div id="steady-controls">
     <label>Speed · <output for="speed" id="speed-val"></output><input type="range" id="speed" min="15" max="65" step="1" value="30"></label>
     <label>Turns · <output for="turns" id="turns-val"></output><input type="range" id="turns" min="0.5" max="2" step="0.05" value="1"></label>
@@ -113,7 +122,7 @@ footer,small {font-size:.86rem}
 </section>
 </main>
 <footer>
-  Illustrative model only. No service or engine brakes, wind, rotating inertia, tire slip, gear shifts, thermal derating or response delays. Limits are assumed available for the run. Results cannot establish safe vehicle performance.
+  Illustrative model only. No service brakes, wind, rotating inertia, tire slip, gear shifts, thermal derating or response delays. Limits are assumed available for the run. Results cannot establish safe vehicle performance.
 </footer>
 <script id="physics">
 // SI units internally. Public inputs use the units printed in the controls.
@@ -159,28 +168,30 @@ function uniform_slowdown(seconds) {
 
 // Hold each force constant over a short interval. Re-evaluate it at midpoint speed.
 // Split steps at battery saturation, reaching target speed, and the end of the grade.
-function descent({wheel_kw, force_kn, charge_kw, room_kwh, dump_kw}, max_step = 0.05) {
-  const inputs = [wheel_kw, force_kn, charge_kw, room_kwh, dump_kw, max_step];
+function descent({wheel_kw, force_kn, charge_kw, room_kwh, dump_kw, jake_kw = 0}, max_step = 0.05) {
+  const inputs = [wheel_kw, force_kn, charge_kw, room_kwh, dump_kw, jake_kw, max_step];
   if (inputs.some(x => !Number.isFinite(x) || x < 0) || !(max_step >= 0.001 && max_step <= 1)) {
     throw new RangeError('Expected nonnegative finite limits and a 0.001–1 s time step');
   }
   let speed = initial, metres = 0, seconds = 0;
-  let wheel = 0, bank = 0, dump = 0, drag = 0;
-  let full = room_kwh === 0, filled_at = null, reached_at = null;
+  let wheel = 0, engine = 0, bank = 0, dump = 0, drag = 0, peak_dump_kw = 0;
+  // Apply the same one-microjoule event tolerance at entry as during the run.
+  let full = room_kwh * kwh < 1e-6, filled_at = null, reached_at = null;
   const samples = [[0, 60]];
   const snapshot = () => ({
     seconds, metres, speed_mph: speed / mph,
-    wheel_kwh: wheel / kwh, bank_kwh: bank / kwh, dump_kwh: dump / kwh,
-    loss_kwh: wheel * (1 - efficiency) / kwh, drag_kwh: drag / kwh
+    wheel_kwh: wheel / kwh, jake_kwh: engine / kwh, bank_kwh: bank / kwh,
+    dump_kwh: dump / kwh, peak_dump_kw,
+    loss_kwh: (wheel - engine) * (1 - efficiency) / kwh, drag_kwh: drag / kwh
   });
   const finish = (status, margin_kw) => {
     samples.push([metres / mile, speed / mph]);
     return {status, margin_kw, filled_at, reached_at, samples, ...snapshot()};
   };
   while (metres < length_m) {
-    const bank_limit = full ? 0 : charge_kw * 1000;
+    const bank_limit = full ? 0 : Math.min(charge_kw, wheel_kw * efficiency) * 1000;
     const electrical_limit = bank_limit + dump_kw * 1000;
-    const power_limit = Math.min(wheel_kw * 1000, electrical_limit / efficiency);
+    const power_limit = jake_kw * 1000 + Math.min(wheel_kw * 1000, electrical_limit / efficiency);
     const available = v => Math.min(power_limit / v, force_kn * 1000);
     const margin = available(speed) - downhill_force(speed);
     // No unmodelled brake assists the truck. Stop at the first loss of authority.
@@ -215,9 +226,19 @@ function descent({wheel_kw, force_kn, charge_kw, room_kwh, dump_kw}, max_step = 
     }
     const {dt, next_speed, distance, work, mid} = step;
     const accepted = Math.min(room_kwh * kwh - bank, step.accepted);
+    // Reserve enough wheel work to charge, then use the engine before dumping.
+    const remaining = Math.max(0, work - accepted / efficiency);
+    const engine_work = Math.min(remaining, jake_kw * 1000 * dt);
+    const resistor_heat = efficiency * (remaining - engine_work);
     wheel += work;
+    engine += engine_work;
     bank += accepted;
-    dump += efficiency * work - accepted;
+    dump += resistor_heat;
+    // Speed cannot increase here. At fixed limits wheel power peaks at
+    // the start of a step, including the first step after the bank fills.
+    const start_kw = (reached_at ? downhill_force(speed) : available(speed)) * speed / 1000;
+    const dump_at_start = efficiency * (start_kw - jake_kw) - bank_limit / 1000;
+    peak_dump_kw = Math.max(peak_dump_kw, dump_at_start);
     drag += drag_factor * mid ** 2 * distance;
     metres += distance;
     seconds += dt;
@@ -244,10 +265,12 @@ const element = id => document.getElementById(id);
 const fields = Array.from(document.querySelectorAll('#parameters input'));
 const buttons = Array.from(document.querySelectorAll('[data-case]'));
 const examples = [
-  [500, 26, 10, 1, 550],
-  [300, 26, 10, 1, 550],
-  [500, 26, 10, 0.01, 395],
-  [500, 26, 250, 10, 200]
+  [500, 26, 10, 1, 550, 0],
+  [300, 26, 10, 1, 550, 0],
+  [500, 26, 10, 0.01, 395, 0],
+  [500, 26, 250, 10, 200, 0],
+  [200, 26, 10, 1, 180, 300],
+  [200, 26, 10, 0, 180, 300]
 ];
 const fmt = (n, places = 2) => n.toFixed(places);
 const position = state => fmt(state.metres / mile, 3) + ' mi';
@@ -318,22 +341,29 @@ function update_run() {
         'There is no remaining power to slow the truck.');
   }
   element('event').textContent = fill ? 'Bank fills at ' + time(fill) + ' · ' + position(fill) +
-    ' · ' + fmt(fill.speed_mph) + ' mph' : limits.room_kwh === 0 ?
+    ' · ' + fmt(fill.speed_mph) + ' mph' : limits.room_kwh * kwh < 1e-6 ?
     'Bank full at entry' : 'Bank has ' + fmt(limits.room_kwh - run.bank_kwh, 3) + ' kWh of space left.';
   element('period').textContent = entire ? 'Full grade' : 'To cutoff';
   const rows = document.querySelectorAll('#energy tbody tr');
-  ['wheel_kwh','bank_kwh','dump_kwh','loss_kwh'].forEach((name, i) => {
+  const destinations = ['jake_kwh','bank_kwh','dump_kwh','loss_kwh'];
+  ['wheel_kwh', ...destinations].forEach((name, i) => {
     rows[i].cells[1].textContent = hit ? fmt(hit[name], 3) : '—';
     rows[i].cells[2].textContent = fmt(run[name], 3);
   });
   const bars = element('flow').children;
-  ['bank_kwh','dump_kwh','loss_kwh'].forEach((name, i) => {
+  destinations.forEach((name, i) => {
     bars[i].style.width = (run.wheel_kwh ? 100 * run[name] / run.wheel_kwh : 0) + '%';
   });
   element('flow-caption').textContent = run.wheel_kwh ?
     'The bank receives ' + fmt(100 * run.bank_kwh / run.wheel_kwh, 1) + '% of the wheel work ' +
     (entire ? 'on the full descent.' : 'before the cutoff.') :
     'Calculation stops at entry. The bank and resistor totals cover no travel.';
+  const peak = run.peak_dump_kw;
+  element('airflow').textContent = !run.seconds ? 'No braking interval was simulated.' :
+    peak < 0.005 ? 'The resistor takes less than 0.005 kW throughout the simulated interval.' :
+    'Peak resistor load ' + fmt(peak) + ' kW. Carrying this away as heat with a 50 °C air temperature rise takes about ' +
+    fmt(peak / (1.006 * 50)) + ' kg/s of dry air. The resistor absorbs ' + fmt(run.dump_kwh, 3) +
+    ' kWh ' + (entire ? 'on the full descent.' : 'before the cutoff.');
   plot(run);
 }
 

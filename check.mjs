@@ -61,7 +61,9 @@ function balance(state) {
   const kinetic_drop = 36287.3896 * (26.8224 ** 2 - v ** 2) / 2;
   const from_grade = 19181.82111865334 * state.metres;
   close(state.wheel_kwh, (from_grade + kinetic_drop) / 3600000 - state.drag_kwh, 0.00002);
-  close(state.wheel_kwh, state.bank_kwh + state.dump_kwh + state.loss_kwh);
+  close(state.wheel_kwh, state.jake_kwh + state.bank_kwh + state.dump_kwh + state.loss_kwh);
+  close(state.loss_kwh, (state.wheel_kwh - state.jake_kwh) * 0.1);
+  assert.ok(state.jake_kwh >= 0 && state.jake_kwh <= state.wheel_kwh + 1e-9);
   assert.ok(state.bank_kwh >= 0 && state.dump_kwh >= -1e-10);
 }
 
@@ -120,7 +122,59 @@ for (const change of [{charge_kw:0, dump_kw:0}, {force_kn:0}, {wheel_kw:0}]) {
   assert.equal(stopped.status, 'cannot_slow');
   close(stopped.wheel_kwh, 0);
 }
+// Same 500 kW total cap and 26 kN of tire force as the unassisted run.
+// Engine power is outside the electrical path, including when the bank fills.
+const paired = {...rig, wheel_kw:200, jake_kw:300, dump_kw:180};
+for (const room_kwh of [1, 0.01, 0]) {
+  const run = descent({...paired, room_kwh});
+  const hit = run.reached_at;
+  assert.equal(run.status, 'held');
+  close(hit.seconds, full.reached_at.seconds);
+  close(run.wheel_kwh, full.wheel_kwh);
+  close(run.bank_kwh, room_kwh);
+  close(run.peak_dump_kw, room_kwh === 1 ? 170 : 180);
+  close(hit.jake_kwh, 300 * hit.seconds / 3600);
+  close(hit.bank_kwh, Math.min(room_kwh, hit.seconds / 360));
+  close(hit.dump_kwh, 0.9 * (hit.wheel_kwh - hit.jake_kwh) - hit.bank_kwh);
+  // After the slowdown the engine can carry all the uncollected work.
+  close(run.dump_kwh, hit.dump_kwh);
+  close(run.jake_kwh - hit.jake_kwh,
+    run.wheel_kwh - hit.wheel_kwh - (run.bank_kwh - hit.bank_kwh) / 0.9);
+  balance(hit);
+  balance(run);
+  if (room_kwh) {
+    balance(run.filled_at);
+    close(run.filled_at.seconds, room_kwh * 360);
+  }
+}
+const engine_only = descent({...paired, jake_kw:500, wheel_kw:0});
+assert.equal(engine_only.status, 'held');
+close(engine_only.jake_kwh, engine_only.wheel_kwh);
+close(engine_only.bank_kwh + engine_only.dump_kwh + engine_only.loss_kwh, 0);
+balance(engine_only);
+const limited_generator = descent({...paired, charge_kw:500, room_kwh:100});
+close(limited_generator.bank_kwh, 180 * limited_generator.seconds / 3600);
+close(limited_generator.dump_kwh, 0);
+balance(limited_generator);
+// At the tire force limit the initial peak exceeds the first step average.
+const force_limited = descent({...rig, jake_kw:300});
+close(force_limited.peak_dump_kw, 0.9 * (26 * 26.8224 - 300) - 10);
+const negligible_room = descent({...paired, room_kwh:1e-19, dump_kw:0, charge_kw:180});
+assert.equal(negligible_room.status, 'cannot_slow');
+close(negligible_room.peak_dump_kw, 0);
+const shared = descent({...paired, force_kn:15});
+assert.equal(shared.status, 'cannot_slow');
+close(shared.margin_kw, 15 * 26.8224 - fast.power_kw);
+// A 120 kW resistor can initially hold with extra bank acceptance, then fail.
+const marginal = descent({...paired, dump_kw:120, charge_kw:15, room_kwh:0.015});
+assert.equal(marginal.status, 'cannot_slow');
+close(marginal.seconds, 3.6);
+close(marginal.dump_kwh, 0.120);
+close(marginal.jake_kwh, 0.300);
+balance(marginal);
+
 for (const bad of [NaN, Infinity, -1]) {
+  assert.throws(() => descent({...rig, jake_kw:bad}), /nonnegative/);
   assert.throws(() => descent({...rig, charge_kw:bad}), /nonnegative/);
 }
-console.log('Passed winding, road load, pulse, distance, power, charge, saturation and energy checks.');
+console.log('Passed winding, road load, pulse, distance, power, charge, saturation, Jake brake and energy checks.');

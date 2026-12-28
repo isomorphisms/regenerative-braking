@@ -22,6 +22,18 @@ For an independent example, [Danotherm’s WHBSA data sheet](https://www.danothe
 
 The resistor weighs 51 kg dry. With 50% glycol in water and a 20 °C coolant temperature rise, the table lists 320 L/min at 253 kW and 150 L/min at 119 kW. The vehicle still has to reject the heat from that coolant. Neither manufacturer's sheet identifies this component as DAF's installed part.
 
+## Fans and impellers
+
+**Loading the engine.** A [compression-release brake](https://www.cummins.com/en-na/components/engine-braking-valvetrain/support/how-an-engine-brake-works) makes the wheels drive the engine as an air compressor. The [Cummins X15 Performance Series brochure, p. 4](https://mart.cummins.com/imagelibrary/data/assetfiles/0033023.pdf#page=4) gives over 450 braking hp at 1,500 rpm and up to 600 at 2,100 rpm. Those are engine ratings. The [300 kW comparison](README.md#where-does-the-energy-go-with-a-jake-brake) assumes a wheel-side value without assigning it to this engine.
+
+**Turning a fan for its drag.** Detroit Diesel’s [DDEC VI manual, Engine Fan Braking, pp. 5-39 and 5-56](https://moodle.csrdn.qc.ca/pluginfile.php/354697/mod_folder/content/0/DDECVI%20Aplication_Installation%20Manual.pdf#page=268) describes engaging the cooling fan at high engine-brake settings. The fan can absorb another 20–40 hp (15–30 kW). This load is mechanical. If a measured wheel-braking figure already includes the fan, adding it again would double-count it.
+
+**Cooling a resistor grid.** In the [Komatsu 860E-1K mining truck, p. 9](https://www.komatsu.com/content/dam/komatsu/sales-and-marketing-documents/brochures/trucks/860e/860e-1k-aess791-02.pdf#page=9), the wheel motors generate into an 18-element grid. A blower carries away the heat. Komatsu specifies up to 3,469 kW for the retarding system. The blower itself does not have to absorb 3,469 kW. For a highway example, [Daimler Truck’s eActros 600 specifications, p. 31](https://docmaster.supplier.daimlertruck.com/DMPublic/de/doc/ALD00001538.2024-05.EN.pdf#page=31) list a brake resistor without specifying its rating.
+
+**Two fans turning opposite ways.** In a [Dresden test rig, pp. 2–5](https://www.fan2025.org/archives/fan2015/papers/fp-pdf-48-HEINRICH.pdf#page=2), the inner and outer parts of one motor each drove a fan. The second fan reduced swirl and increased static pressure. The motor torques oppose one another. Both rotors can still drive air the same way, so their axial thrusts can add. For grid cooling, compare pressure rise and flow through the actual restriction against fan power. A rearward jet would push the truck forward. The calculator assumes no net horizontal thrust.
+
+**Two bladed wheels in coolant.** [Voith’s Aquatarder SWR, printed pp. 42–45](https://www.voith.com/corp-de/VT_PERSPECTIVES_01_12_EN.pdf#page=22) uses a shaft-driven rotor to accelerate coolant and a stationary second wheel to redirect it. The vehicle cooling system must reject the heat. This retarder can work alongside engine braking. It absorbs shaft power directly, so that share of braking never reaches the electrical bus.
+
 ## Winding and generator behavior
 
 [Drive circuit basics, pp. 2–3](https://users.ece.utexas.edu/~valvano/Datasheets/StepperDriveBasic.pdf#page=2) derives the fixed-copper comparison for a stepper winding. At fixed mean turn length and copper resistivity, doubling the turns quadruples the resistance. At equal copper loss the current halves, preserving ampere-turns. Real windings can differ in fill, end-turn length and cooling.
