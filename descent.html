@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downhill braking • 80,000 lb on a 6% grade</title>
+<style>
+:root {color-scheme:dark;--ink:#f3f2eb;--dim:#bdc5cc;--rule:#35424a;--aqua:#7cdccc;--amber:#f3bc65;--red:#ff9580;--bg:#11191e}
+* {box-sizing:border-box}
+body {background:var(--bg);color:var(--ink);margin:0 auto;max-width:960px;padding:30px 22px 48px;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.18;letter-spacing:-.035em;margin:7px 0}
+h2 {font-size:1.35rem;line-height:1.32;letter-spacing:-.02em;margin-bottom:6px}
+p,small,footer {color:var(--dim)}
+.eyebrow {color:var(--aqua);font:650 .8rem/1.5 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase}
+section,footer {border-top:1px solid var(--rule);margin-top:23px;padding-top:22px}
+.presets {display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+button,input {color:inherit;font:inherit}
+button {border:1px solid #63727a;background:transparent;border-radius:6px;padding:8px 13px;cursor:pointer}
+button:hover,button[aria-pressed=true] {color:var(--aqua);background:#172e30;border-color:var(--aqua)}
+:focus-visible {outline:2px solid var(--amber);outline-offset:3px}
+.fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+label {font-size:.89rem;color:var(--dim);display:block}
+input[type=number] {margin-top:4px;display:block;background:#1d282f;color:var(--ink);border:1px solid #52616b;border-radius:5px;width:100%;min-width:0;padding:8px;font-size:1rem}
+input:invalid {border-color:var(--red)}
+h3 {font-size:1.1rem;color:var(--aqua);margin-top:24px}
+.warn {color:var(--red)}
+#plot {width:100%;height:225px;display:block;margin-top:12px}
+svg text {font:12px system-ui,sans-serif;fill:var(--dim)}
+svg line {stroke:var(--rule)}
+#event {font-size:.9rem;color:var(--amber)}
+table {width:100%;border-collapse:collapse;margin:14px 0 0;font-size:.93rem}
+td,th {padding:6px 3px;border-bottom:1px solid var(--rule);text-align:right;font-weight:400}
+td:first-child,th:first-child {text-align:left}
+th {color:var(--dim)}
+#energy td:nth-child(n+2) {width:29%}
+i {display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.bank {background:var(--aqua)} .dump {background:var(--amber)} .loss {background:#91a3bf}
+#flow {display:flex;height:12px;margin:14px 0 7px;background:var(--rule);overflow:hidden;border-radius:2px}
+#steady-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:16px}
+output {color:var(--ink);font-weight:600}
+input[type=range] {display:block;width:100%;margin:6px 0;height:28px;accent-color:var(--aqua)}
+.bar {display:block;background:#293840;height:10px;position:relative}
+.bar b {display:block;height:100%;background:var(--aqua)}
+.bar::after {content:'';position:absolute;left:40%;top:-2px;bottom:-2px;width:1px;background:var(--ink)}
+#ratios td:nth-child(2) {width:38%}
+#ratios th {font-size:.87rem}
+footer,small {font-size:.86rem}
+@media(max-width:520px) {
+  body {padding:20px 14px 32px}
+  .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #steady-controls {gap:15px}
+  button {font-size:.9rem;padding:9px}
+  th,td {font-size:.81rem}
+  #energy td:nth-child(n+2) {width:26%}
+  #ratios td:nth-child(2) {width:27%}
+}
+</style>
+<header>
+  <div class="eyebrow">80,000 lb · 6% grade · 6 road miles</div>
+  <h1>Can the generator slow the truck?</h1>
+  <p>Start at 60 mph. Apply maximum electrical braking to reach 30 mph, then try to hold it for the rest of the grade. The auxiliary bank gets first claim on the electricity.</p>
+</header>
+<main>
+<section>
+  <h2>Retarder and electrical loads</h2>
+  <p>Power and force limits apply at the tires. The bank and resistor receive 90% of wheel power between them.</p>
+  <div class="presets" aria-label="Example scenarios">
+    <button type="button" data-case="0">500 kW example</button>
+    <button type="button" data-case="1">300 kW limit</button>
+    <button type="button" data-case="2">Bank fills early</button>
+    <button type="button" data-case="3">Loss at 30 mph</button>
+  </div>
+  <div class="fields" id="parameters">
+    <label>Wheel power (kW)<input id="wheel_kw" type="number" min="0" max="3000" step="any" value="500" required></label>
+    <label>Wheel force (kN)<input id="force_kn" type="number" min="0" max="100" step="any" value="26" required></label>
+    <label>Bank input (kW)<input id="charge_kw" type="number" min="0" max="3000" step="any" value="10" required></label>
+    <label>Free space (kWh)<input id="room_kwh" type="number" min="0" max="2000" step="any" value="1" required></label>
+    <label>Dump load (kW)<input id="dump_kw" type="number" min="0" max="3000" step="any" value="550" required></label>
+  </div>
+  <div aria-live="polite">
+    <h3 id="outcome"></h3>
+    <p id="detail"></p>
+    <p id="event"></p>
+  </div>
+  <div id="results">
+    <svg role="img" id="plot" aria-label="Speed on the grade"></svg>
+    <table id="energy">
+      <thead><tr><th>Energy (kWh)</th><th>To 30 mph</th><th id="period">Full grade</th></tr></thead>
+      <tbody>
+        <tr><td>At wheels</td><td></td><td></td></tr>
+        <tr><td><i class="bank"></i>Into bank</td><td></td><td></td></tr>
+        <tr><td><i class="dump"></i>Into resistor</td><td></td><td></td></tr>
+        <tr><td><i class="loss"></i>Conversion loss</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+    <div id="flow" aria-hidden="true"><span class="bank"></span><span class="dump"></span><span class="loss"></span></div>
+    <small id="flow-caption"></small>
+  </div>
+</section>
+<section>
+  <h2>What changes when you rewind the generator?</h2>
+  <p>This separate experiment holds one speed for all six miles in a fixed gear. It assumes enough brake capacity and compares equal copper volume, temperature and magnetic field.</p>
+  <div id="steady-controls">
+    <label>Speed · <output for="speed" id="speed-val"></output><input type="range" id="speed" min="15" max="65" step="1" value="30"></label>
+    <label>Turns · <output for="turns" id="turns-val"></output><input type="range" id="turns" min="0.5" max="2" step="0.05" value="1"></label>
+  </div>
+  <p id="steady-summary" aria-live="polite"></p>
+  <table id="ratios">
+    <thead><tr><th>Quantity</th><th>Mark at 1×</th><th>Demand</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <small>White marks show the reference at 60 mph with the original winding. Each row uses its own reference. Copper loss is heat generated per second.</small>
+</section>
+</main>
+<footer>
+  Illustrative model only. No service or engine brakes, wind, rotating inertia, tire slip, gear shifts, thermal derating or response delays. Limits are assumed available for the run. Results cannot establish safe vehicle performance.
+</footer>
+<script id="physics">
+// SI units internally. Public inputs use the units printed in the controls.
+const mph = 0.44704, mile = 1609.344, kwh = 3600000;
+const mass = 80000 * 0.45359237, angle = Math.atan(0.06);
+const road_pull = mass * 9.80665 * (Math.sin(angle) - 0.006 * Math.cos(angle));
+const drag_factor = 0.5 * 1.2 * 6;
+const length_m = 6 * mile, initial = 60 * mph, target = 30 * mph;
+const efficiency = 0.90;
+
+function downhill_force(speed) {
+  return road_pull - drag_factor * speed * speed;
+}
+
+function steady(speed_mph, turns = 1) {
+  const speed = speed_mph * mph;
+  const force = downhill_force(speed);
+  const torque_ratio = force / downhill_force(initial);
+  const current = torque_ratio / turns, resistance = turns * turns;
+  return {
+    force_kn: force / 1000, power_kw: force * speed / 1000,
+    minutes: length_m / speed / 60, work_kwh: force * length_m / kwh,
+    voltage: turns * speed / initial, current, resistance,
+    copper: current * current * resistance
+  };
+}
+
+// A prescribed trajectory for the whole brake system, independent of the retarder limits.
+function uniform_slowdown(seconds) {
+  const deceleration = (initial - target) / seconds;
+  const force = speed => downhill_force(speed) + mass * deceleration;
+  const distance = (initial + target) * seconds / 2;
+  const kinetic = 0.5 * mass * (initial ** 2 - target ** 2);
+  const drag_work = drag_factor * (initial ** 4 - target ** 4) / (4 * deceleration);
+  const work = kinetic + road_pull * distance - drag_work;
+  return {
+    impulse_kn_s: mass * (initial - target) / 1000, distance,
+    first_kn: force(initial) / 1000, last_kn: force(target) / 1000,
+    first_kw: force(initial) * initial / 1000, last_kw: force(target) * target / 1000,
+    mean_kw: work / seconds / 1000, work_kwh: work / kwh
+  };
+}
+
+// Hold each force constant over a short interval. Re-evaluate it at midpoint speed.
+// Split steps at battery saturation, reaching target speed, and the end of the grade.
+function descent({wheel_kw, force_kn, charge_kw, room_kwh, dump_kw}, max_step = 0.05) {
+  const inputs = [wheel_kw, force_kn, charge_kw, room_kwh, dump_kw, max_step];
+  if (inputs.some(x => !Number.isFinite(x) || x < 0) || !(max_step >= 0.001 && max_step <= 1)) {
+    throw new RangeError('Expected nonnegative finite limits and a 0.001–1 s time step');
+  }
+  let speed = initial, metres = 0, seconds = 0;
+  let wheel = 0, bank = 0, dump = 0, drag = 0;
+  let full = room_kwh === 0, filled_at = null, reached_at = null;
+  const samples = [[0, 60]];
+  const snapshot = () => ({
+    seconds, metres, speed_mph: speed / mph,
+    wheel_kwh: wheel / kwh, bank_kwh: bank / kwh, dump_kwh: dump / kwh,
+    loss_kwh: wheel * (1 - efficiency) / kwh, drag_kwh: drag / kwh
+  });
+  const finish = (status, margin_kw) => {
+    samples.push([metres / mile, speed / mph]);
+    return {status, margin_kw, filled_at, reached_at, samples, ...snapshot()};
+  };
+  while (metres < length_m) {
+    const bank_limit = full ? 0 : charge_kw * 1000;
+    const electrical_limit = bank_limit + dump_kw * 1000;
+    const power_limit = Math.min(wheel_kw * 1000, electrical_limit / efficiency);
+    const available = v => Math.min(power_limit / v, force_kn * 1000);
+    const margin = available(speed) - downhill_force(speed);
+    // No unmodelled brake assists the truck. Stop at the first loss of authority.
+    if (margin < -1e-7 || (!reached_at && margin <= 1e-7)) {
+      return finish(reached_at ? 'cannot_hold' : 'cannot_slow', margin * speed / 1000);
+    }
+    const rate = v => reached_at ? 0 : (available(v) - downhill_force(v)) / mass;
+    // Each of these three event conditions is monotone within a short braking step.
+    function trial(dt) {
+      const mid = speed - rate(speed) * dt / 2;
+      const next_speed = speed - rate(mid) * dt;
+      const distance = (speed + next_speed) / 2 * dt;
+      const work = reached_at ? downhill_force(mid) * distance :
+        Math.min(power_limit * dt, force_kn * 1000 * distance);
+      const accepted = Math.min(bank_limit * dt, efficiency * work);
+      return {dt, next_speed, distance, work, accepted, mid};
+    }
+    const crosses_event = step =>
+      (!reached_at && step.next_speed <= target) ||
+      metres + step.distance >= length_m ||
+      (!full && bank + step.accepted >= room_kwh * kwh);
+
+    let step = trial(max_step);
+    if (crosses_event(step)) {
+      let lo = 0, hi = max_step;
+      for (let j = 0; j < 45; j++) {
+        const test = trial((lo + hi) / 2);
+        if (crosses_event(test)) hi = test.dt;
+        else lo = test.dt;
+      }
+      step = trial(hi);
+    }
+    const {dt, next_speed, distance, work, mid} = step;
+    const accepted = Math.min(room_kwh * kwh - bank, step.accepted);
+    wheel += work;
+    bank += accepted;
+    dump += efficiency * work - accepted;
+    drag += drag_factor * mid ** 2 * distance;
+    metres += distance;
+    seconds += dt;
+    speed = next_speed;
+    if (!full && accepted > 0 && room_kwh * kwh - bank < 1e-6) {
+      full = true;
+      filled_at = snapshot();
+    }
+    if (!reached_at && speed - target < 1e-9) {
+      speed = target;
+      reached_at = snapshot();
+    }
+    if (metres / mile - samples[samples.length - 1][0] >= 0.015 ||
+        (reached_at && seconds === reached_at.seconds)) {
+      samples.push([metres / mile, speed / mph]);
+    }
+    if (length_m - metres < 1e-8) break;
+  }
+  return finish(reached_at ? 'held' : 'grade_ended', null);
+}
+</script>
+<script>
+const element = id => document.getElementById(id);
+const fields = Array.from(document.querySelectorAll('#parameters input'));
+const buttons = Array.from(document.querySelectorAll('[data-case]'));
+const examples = [
+  [500, 26, 10, 1, 550],
+  [300, 26, 10, 1, 550],
+  [500, 26, 10, 0.01, 395],
+  [500, 26, 250, 10, 200]
+];
+const fmt = (n, places = 2) => n.toFixed(places);
+const position = state => fmt(state.metres / mile, 3) + ' mi';
+const time = state => fmt(state.seconds) + ' s';
+let current_run;
+
+function plot(run) {
+  const svg = element('plot');
+  const width = Math.max(255, svg.clientWidth), height = 225;
+  const left = 37, right = width - 13, top = 30, bottom = height - 40;
+  const x = miles => left + miles / 6 * (right - left);
+  const y = speed => bottom - (speed - 30) / 30 * (bottom - top);
+  let marks = '<text x="3" y="13">Speed (mph)</text>';
+  for (const value of [30, 40, 50, 60]) {
+    marks += '<line x1="' + left + '" x2="' + right + '" y1="' + y(value) + '" y2="' + y(value) + '"/>';
+    marks += '<text x="25" y="' + (y(value)+4) + '" text-anchor="end">' + value + '</text>';
+  }
+  for (let i = 0; i <= 6; i++) {
+    marks += '<text y="' + (bottom+19) + '" x="' + x(i) + '" text-anchor="middle">' + i + '</text>';
+  }
+  marks += '<text x="' + ((right+left)/2) + '" y="222" text-anchor="middle">Miles down the grade</text>';
+  const points = run.samples.map(pair => fmt(x(pair[0])) + ',' + fmt(y(pair[1]))).join(' ');
+  marks += '<polyline fill="none" stroke="var(--aqua)" stroke-width="3" points="' + points + '"/>';
+  const point = (state, color, radius) => '<circle cx="' + x(state.metres/mile) + '" cy="' +
+    y(state.speed_mph) + '" r="' + radius + '" fill="' + color + '"/>';
+  if (run.reached_at) marks += point(run.reached_at, 'var(--aqua)', 4);
+  if (run.filled_at) marks += point(run.filled_at, 'var(--amber)', 7);
+  marks += point(run, run.status === 'held' ? 'var(--aqua)' : 'var(--red)', 4);
+  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  svg.setAttribute('aria-label', 'Speed over distance. ' + element('outcome').textContent + ' ' + element('detail').textContent);
+  svg.innerHTML = marks;
+}
+
+function update_run() {
+  const limits = {};
+  fields.forEach(field => { limits[field.id] = field.valueAsNumber; });
+  const bad = fields.find(field => !field.validity.valid);
+  buttons.forEach((button, index) => button.setAttribute('aria-pressed',
+    String(!bad && fields.every((field, i) => field.valueAsNumber === examples[index][i]))));
+  const outcome = element('outcome');
+  element('results').hidden = Boolean(bad);
+  if (bad) {
+    current_run = null;
+    outcome.className = 'warn';
+    outcome.textContent = 'Check the highlighted value.';
+    element('detail').textContent = 'Enter a number from ' + bad.min + ' to ' + bad.max + '.';
+    element('event').textContent = '';
+    return;
+  }
+  const run = descent(limits);
+  current_run = run;
+  const hit = run.reached_at, fill = run.filled_at;
+  const entire = run.status === 'held' || run.status === 'grade_ended';
+  const speed = fmt(run.speed_mph) + ' mph';
+  const hit_text = hit ? 'Reached 30 mph after ' + time(hit) + ' and ' + position(hit) + '. ' : '';
+  outcome.className = run.status === 'held' ? '' : 'warn';
+  if (run.status === 'held') {
+    outcome.textContent = '30 mph reached and held to the bottom';
+    element('detail').textContent = hit_text + 'Total descent time ' + time(run) + '.';
+  } else if (run.status === 'grade_ended') {
+    outcome.textContent = 'The grade ends before the truck reaches 30 mph';
+    element('detail').textContent = 'Still at ' + speed + ' after ' + time(run) + '.';
+  } else {
+    outcome.textContent = hit ? 'Cannot maintain 30 mph' : 'Insufficient force to keep slowing';
+    element('detail').textContent = hit_text + 'Simulation ends at ' + speed + ' after ' +
+      position(run) + '. ' + (run.margin_kw < -0.005 ?
+        'Holding that speed needs another ' + fmt(-run.margin_kw) + ' kW at the wheels.' :
+        'There is no remaining power to slow the truck.');
+  }
+  element('event').textContent = fill ? 'Bank fills at ' + time(fill) + ' · ' + position(fill) +
+    ' · ' + fmt(fill.speed_mph) + ' mph' : limits.room_kwh === 0 ?
+    'Bank full at entry' : 'Bank has ' + fmt(limits.room_kwh - run.bank_kwh, 3) + ' kWh of space left.';
+  element('period').textContent = entire ? 'Full grade' : 'To cutoff';
+  const rows = document.querySelectorAll('#energy tbody tr');
+  ['wheel_kwh','bank_kwh','dump_kwh','loss_kwh'].forEach((name, i) => {
+    rows[i].cells[1].textContent = hit ? fmt(hit[name], 3) : '—';
+    rows[i].cells[2].textContent = fmt(run[name], 3);
+  });
+  const bars = element('flow').children;
+  ['bank_kwh','dump_kwh','loss_kwh'].forEach((name, i) => {
+    bars[i].style.width = (run.wheel_kwh ? 100 * run[name] / run.wheel_kwh : 0) + '%';
+  });
+  element('flow-caption').textContent = run.wheel_kwh ?
+    'The bank receives ' + fmt(100 * run.bank_kwh / run.wheel_kwh, 1) + '% of the wheel work ' +
+    (entire ? 'on the full descent.' : 'before the cutoff.') :
+    'Calculation stops at entry. The bank and resistor totals cover no travel.';
+  plot(run);
+}
+
+function update_winding() {
+  const speed = Number(element('speed').value), n = Number(element('turns').value);
+  const state = steady(speed, n), reference = steady(60);
+  element('speed-val').textContent = speed + ' mph';
+  element('turns-val').textContent = fmt(n) + '×';
+  element('steady-summary').textContent = fmt(state.minutes, 1) + ' min · ' + fmt(state.work_kwh) +
+    ' kWh at the wheels · ' + fmt(state.resistance) + '× winding resistance';
+  const rows = [
+    ['Wheel force', state.force_kn / reference.force_kn, fmt(state.force_kn) + ' kN'],
+    ['Wheel power', state.power_kw / reference.power_kw, fmt(state.power_kw, 1) + ' kW'],
+    ['Induced voltage', state.voltage],
+    ['Winding current', state.current],
+    ['Copper loss rate', state.copper]
+  ];
+  element('ratios').tBodies[0].innerHTML = rows.map(([name, factor, label]) =>
+    '<tr><td>' + name + '</td><td><span class="bar" aria-hidden="true"><b style="width:' +
+    fmt(factor * 40) + '%"></b></span></td><td>' + (label || fmt(factor) + '×') + '</td></tr>'
+  ).join('');
+}
+
+buttons.forEach((button, index) => button.addEventListener('click', () => {
+  fields.forEach((field, i) => { field.value = examples[index][i]; });
+  update_run();
+}));
+fields.forEach(field => field.addEventListener('input', update_run));
+element('turns').addEventListener('input', update_winding);
+element('speed').addEventListener('input', update_winding);
+window.addEventListener('resize', () => { if (current_run) plot(current_run); });
+update_run();
+update_winding();
+</script>
+</html>

@@ -6,6 +6,12 @@ An 80,000 lb tractor-trailer is already doing 60 mph down a 6% grade. Can we bri
 
 These are calculations for a hypothetical rig. They do not establish a safe descent speed, a component rating or the braking performance of a particular vehicle. The model gives no credit for service brakes, engine braking or other assistance.
 
+- Download [descent.html](descent.html) using GitHub’s **Download raw file** button and open the saved file in a browser. The calculator works offline. Its second experiment lets you vary road speed and winding turns.
+- [Equations and checks](model.md) give the assumptions, energy balance and reproduction procedure.
+- [Equipment and primary sources](evidence.md) cover the BPW generator axle, an Alpine semi test, real full-battery strategies, a liquid-cooled brake resistor and winding data.
+
+The August 7, 2025 question was about sustaining braking on a descent and choosing between more turns and heavier wire. The August 20 question asked whether a generator could absorb a short impulse the way a starter motor delivers one. The examples below use new assumptions to investigate those questions.
+
 ## Slowing down on the grade
 
 Gravity pulls the combination downhill with 21.31 kN (4,791 lbf). At 60 mph the tires and still air take 4.72 kN of that. The retarder has to exert the remaining 16.59 kN to hold speed. To slow down it must exert more.
@@ -19,7 +25,7 @@ Suppose the retarder can deliver up to 26 kN at the tires. Give the electrical s
 | 500 kW | 96.00 s | 1.296 mi | 12.755 kWh | 0.267 kWh | 11.213 kWh |
 | 600 kW | 62.95 s | 0.792 mi | 8.927 kWh | 0.175 kWh | 7.860 kWh |
 
-Why does the weaker brake absorb so much more energy to get rid of exactly the same speed? **The truck has farther to fall.** At 450 kW it starts with less than 5 kW to spare and travels almost three extra miles compared with the 600 kW case. Gravity keeps supplying energy over that whole distance.
+Why does the weaker brake absorb so much more energy for the same change in speed? **The truck has farther to fall.** At 450 kW it starts with less than 5 kW to spare and travels almost three extra miles compared with the 600 kW case. Gravity keeps supplying energy over that whole distance.
 
 The bank in this example can accept 10 kW with at least 1 kWh of room. We assume 90% conversion from the wheels to the electrical bus. The remaining 10% of wheel work heats the drivetrain, generator and electronics. The last two columns cover only the slowdown.
 
@@ -30,6 +36,8 @@ The resistor gives the generator a load even with a full battery. This works onl
 At 500 kW of mechanical braking, 450 kW reaches the bus. A bank accepting 10 kW leaves **440 kW** for dissipation. When it fills, the system needs to dissipate all 450 kW to maintain the same braking power.
 
 Try a smaller 395 kW dump load and leave just 0.01 kWh of room in the bank. The two loads initially accept a combined 405 kW, equivalent to 450 kW at the wheels. The truck begins slowing. After 3.6 seconds the bank fills at about 59.96 mph. The 395 kW load alone permits only 438.89 kW at the wheels. **The truck starts gaining speed again.** Counting all the energy the bank could store over a trip would miss this failure.
+
+[BPW's ePower axle](evidence.md#recovering-energy-on-a-semi) already charges a buffer battery for trailer refrigeration. Its two generators together top out at 16 kW. That is useful auxiliary power but far below the scale of this example. [DAF uses a brake resistor](evidence.md#when-the-battery-limits-charging) on electric combinations when storage is unavailable. A resistor rated for a brief 400 kW pulse may have a continuous rating of just 119 kW, as the Danotherm example shows.
 
 ## Holding speed for six miles
 
