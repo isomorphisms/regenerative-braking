@@ -17,7 +17,7 @@ A constant speed requires wheel braking power F(v) v. A 300 kW mechanical limit 
 
 ## Choosing the instantaneous braking force
 
-The wheel power cap and the wheel force cap describe the generator, gearing and assumed grip together. They are independent inputs. The bus has two loads. The auxiliary bank gets priority up to its charge limit while it has room. The resistor can absorb the surplus up to its own limit. At fixed wheel-to-bus efficiency η = 0.90 the greatest available wheel force is
+For the baseline, the wheel power cap limits the generator and the wheel force cap limits the total at the tires. They are independent inputs. The bus has two loads. The auxiliary bank gets priority up to its charge limit while it has room. The resistor can absorb the surplus up to its own limit. At fixed wheel-to-bus efficiency η = 0.90 the greatest available wheel force is
 
     minimum of
         wheel force limit,
@@ -31,18 +31,40 @@ Let B be the applied braking force. The acceleration is (F(v) − B) / m. Apply 
 For each interval, assign η times the wheel work first to the bank and then to the resistor. A full bank accepts zero. The following balances give independent checks.
 
     Wheel work = drop in kinetic energy + gravitational work − rolling work − drag work
-    Wheel work = bank input + resistor heat + conversion losses
+    Wheel work = engine brake work + bank input + resistor heat + conversion losses
 
 “Bank input” is energy delivered to the bank terminals. The model ignores internal battery loss. The fixed efficiency is an example, independent of the winding comparison. It is unsuitable for predicting real winding temperatures.
 
-## What the four examples exercise
+## Sharing the load with a Jake brake
 
-| Preset | Wheel kW | Wheel kN | Bank kW | Room kWh | Dump kW | Result |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 500 kW example | 500 | 26 | 10 | 1 | 550 | Reaches 30 mph after 96.00 s. The bank fills at 360 s. Holds to the bottom. |
-| 300 kW limit | 300 | 26 | 10 | 1 | 550 | Cannot slow at entry. Short by 145.03 kW at the wheels. |
-| Bank fills early | 500 | 26 | 10 | 0.01 | 395 | Starts slowing but loses braking capacity after 96.53 m. |
-| Loss at 30 mph | 500 | 26 | 250 | 10 | 200 | Reaches 30 mph. At 149.64 s the bank fills and the retarder falls 26.35 kW short. |
+The calculator treats the engine brake as a second mechanical load on the drivetrain. Its default is zero. Let G and J be the generator and engine limits in kW at the wheels. Let A be the bank acceptance in electrical kW, zero once full, and D the electrical dump capacity. At speed v in m/s, with shared force limit Fmax in kN,
+
+    Available wheel kW = min(Fmax × v, J + min(G, (A + D) / η))
+
+While slowing, request all available power. At the target speed, request only the power needed to hold it. If that exceeds capacity, stop the simulation. For a feasible request W in wheel kW,
+
+    Bank input      = min(A, η G, η W)
+    Engine brake    = min(J, W − bank input / η)
+    Generator input = W − engine brake
+    Resistor heat   = η × generator input − bank input
+    Conversion loss = (1 − η) × generator input
+
+This allocation maximizes charging first and minimizes resistor use second. It assumes continuously adjustable braking and immediate response. The two brakes share one force cap so adding a Jake brake cannot double available grip. The model omits gear changes, separate axle limits and thermal derating. Matching an engine catalogue rating to a road speed would require rpm, gearing, driveline losses and a brake curve.
+
+The integrator applies the split to each step's work. The peak resistor load uses **instantaneous power at the start** of each step. Within a step the bank limit is fixed, and wheel power is constant or falls with speed. Splitting at battery saturation captures a possible jump in resistor load. The peak covers only simulated braking intervals. A run that fails at entry has no measured interval.
+
+For the cooling estimate, dry air has [specific heat at constant pressure](https://power.larc.nasa.gov/docs/methodology/data/derived/met-derived-parameters/) of about 1.006 kJ/(kg·K). At a 50 K rise, heat removed per kg is 1.006 × 50 = 50.3 kJ/kg. Divide peak kW by 50.3 to get kg/s. The equal-energy speed from rest is √(2 × 50,300 J/kg) ≈ 317 m/s. This comparison ignores inlet velocity, compressibility and fan losses. It gives no thrust credit. Cooling auxiliaries are omitted from the bus loads. A blower fed from the bus would reduce the power left for the grid by its own draw.
+
+## What the examples exercise
+
+| Preset | Generator kW | Shared kN | Bank kW | Room kWh | Dump kW | Jake kW | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 500 kW example | 500 | 26 | 10 | 1 | 550 | 0 | Reaches 30 mph after 96.00 s. The bank fills at 360 s. Holds to the bottom. |
+| 300 kW limit | 300 | 26 | 10 | 1 | 550 | 0 | Cannot slow at entry. Short by 145.03 kW at the wheels. |
+| Bank fills early | 500 | 26 | 10 | 0.01 | 395 | 0 | Starts slowing but loses braking capacity after 96.53 m. |
+| Loss at 30 mph | 500 | 26 | 250 | 10 | 200 | 0 | Reaches 30 mph. At 149.64 s the bank fills and the retarder falls 26.35 kW short. |
+| Jake + generator | 200 | 26 | 10 | 1 | 180 | 300 | Same trajectory as 500 kW. Peak dump 170 kW. Total dump 4.013 kWh. |
+| Jake + full bank | 200 | 26 | 10 | 0 | 180 | 300 | Same trajectory. Peak dump 180 kW. Total dump 4.279 kWh. |
 
 In the first case the work to reach 30 mph is 12.755 kWh. Over the **whole** six miles it is 51.728 kWh, divided into 1.000 kWh to the bank, 45.555 kWh to the resistor and 5.173 kWh of conversion losses. The average over the full run does not give the peak required power.
 
